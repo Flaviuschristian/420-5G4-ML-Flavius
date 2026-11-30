@@ -21,6 +21,13 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
         pybind11-dev \
         python3-tk \
         python3-venv \
+        xvfb \
+        x11vnc \
+        novnc \
+        websockify \
+        openbox \
+        x11-utils \
+        scrot \
         zstd \
         fonts-noto-color-emoji \
         fonts-noto-core \
