@@ -4,14 +4,33 @@ Scope: the C++ project in `agent/` (a personal library manager CLI named `biblio
 The other top-level dirs (`apprentissage/`, `analyse_image/`) are separate notebooks; ignore them for this work.
 
 ## Build
-Build from inside `agent/` — `CMakeLists.txt` globs `*.cpp` in that directory:
+Build from inside `agent/` — `CMakeLists.txt` defines an explicit core source list (`book.cpp`, `user.cpp`, `library.cpp`, `filemanager.cpp`) shared by the CLI and the pybind11 module:
 ```
-cd agent && mkdir -p build && cd build && cmake .. && make
+cd agent && mkdir -p build && cd build
+cmake .. -DPython_EXECUTABLE=../gui/.venv/bin/python
+make
 ```
 - Binary: `agent/build/bibliotheque`
+- Python module: `agent/build/bibliotheque_py.cpython-313-x86_64-linux-gnu.so`
 - Run with fixture data: `./bibliotheque -d ../data` (also accepts `--data-dir <dir>`)
 - Must stay warning-clean: C++17, `-Wall -Wextra -Wpedantic`.
+- Requires `pybind11` installed in `gui/.venv` (`gui/.venv/bin/pip install pybind11`).
 - No tests, lint, or formatter are configured; the build is the verification step.
+
+### Python bindings (pybind11)
+- `bindings.cpp` exposes `Book`, `User`, `Library`, `FileManager` as the `bibliotheque_py` module.
+- `Library::display*` methods are intentionally not exposed.
+- Returned raw pointers (`findBookByISBN`, `getAllBooks`, `getAllUsers`, etc.) use `reference_internal`, so their lifetime is tied to the owning `Library`.
+- Headless smoke test:
+  ```
+  cd agent && ./gui/.venv/bin/python - <<'PY'
+  import sys; sys.path.insert(0, "build")
+  import bibliotheque_py as b
+  lib = b.Library(); lib.addBook(b.Book("T", "A", "1")); lib.addUser(b.User("Alice", "u1"))
+  assert lib.checkOutBook("1", "u1"); assert lib.returnBook("1")
+  print("OK")
+  PY
+  ```
 
 ## Data formats (`agent/data/`)
 - `books.txt`: `title|author|isbn|available(0/1)|borrowerId`
@@ -19,7 +38,8 @@ cd agent && mkdir -p build && cd build && cmake .. && make
 
 ## Layout / conventions
 - `main.cpp` — CLI menu and arg parsing; `library.*` — in-memory `Book`/`User` management; `filemanager.*` — load/save; `book.*`, `user.*` — entities.
-- `gui/` — minimal CustomTkinter test app, independent from the C++ build.
+- `bindings.cpp` — pybind11 bindings for the `bibliotheque_py` module.
+- `gui/` — minimal CustomTkinter test app, independent from the C++ build; the Python module is still built against `gui/.venv`'s Python.
 - Devcontainer lives in `agent/.devcontainer` (not repo root).
 - `agent/build/` is generated and gitignored.
 
